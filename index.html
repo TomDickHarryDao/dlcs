@@ -1,0 +1,858 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>测测你还有多少电量 · 精力余量测试</title>
+<style>
+:root{
+  --bg:#07070f;
+  --card:rgba(255,255,255,.055);
+  --line:rgba(255,255,255,.11);
+  --txt:#eef2ff;
+  --muted:rgba(238,242,255,.52);
+  --cyan:#22d3ee;
+  --green:#4ade80;
+  --yellow:#facc15;
+  --orange:#fb923c;
+  --red:#f87171;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--txt);
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue",Arial,sans-serif;}
+body{min-height:100vh;overflow-x:hidden;}
+body::before{
+  content:'';position:fixed;inset:0;z-index:-2;
+  background:
+    radial-gradient(900px 600px at 12% -10%, rgba(34,211,238,.18), transparent 62%),
+    radial-gradient(820px 620px at 92% 8%, rgba(168,85,247,.16), transparent 62%),
+    radial-gradient(700px 700px at 50% 112%, rgba(74,222,128,.12), transparent 62%);
+}
+body::after{
+  content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background-image:radial-gradient(rgba(255,255,255,.05) 1px, transparent 1px);
+  background-size:26px 26px;
+  -webkit-mask-image:radial-gradient(ellipse at 50% 28%, #000 28%, transparent 74%);
+  mask-image:radial-gradient(ellipse at 50% 28%, #000 28%, transparent 74%);
+}
+
+#app{max-width:480px;margin:0 auto;padding:26px 18px 64px;position:relative;}
+.screen{display:none;}
+.screen.active{display:block;animation:fadeUp .45s cubic-bezier(.2,.8,.2,1) both;}
+@keyframes fadeUp{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+
+/* ============ 首页 ============ */
+.intro-badge{
+  display:inline-flex;align-items:center;gap:6px;
+  font-size:12px;letter-spacing:.5px;padding:7px 14px;border-radius:99px;
+  background:rgba(34,211,238,.1);border:1px solid rgba(34,211,238,.28);
+  color:#7dd3fc;margin-bottom:22px;
+}
+.intro-title{
+  font-size:38px;line-height:1.18;font-weight:800;letter-spacing:-1.2px;
+  margin:0 0 18px;
+}
+.grad{
+  background:linear-gradient(120deg,#22d3ee 0%,#4ade80 55%,#a3e635 100%);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+}
+.intro-sub{font-size:15px;line-height:1.75;color:var(--muted);margin:0 0 30px;}
+
+.hero-battery{
+  width:100%;height:120px;border-radius:22px;margin-bottom:30px;
+  border:1px solid var(--line);
+  background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.01));
+  display:flex;align-items:center;justify-content:center;gap:14px;
+  position:relative;overflow:hidden;
+}
+.hero-battery::after{
+  content:'';position:absolute;inset:0;
+  background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.09) 50%,transparent 70%);
+  animation:sheen 3.4s ease-in-out infinite;
+}
+@keyframes sheen{0%{transform:translateX(-120%)}60%,100%{transform:translateX(120%)}}
+.hero-num{font-size:34px;font-weight:800;letter-spacing:-1px;}
+.hero-label{font-size:12px;color:var(--muted);letter-spacing:2px;text-transform:uppercase;}
+.hero-bars{display:flex;gap:4px;align-items:flex-end;height:44px;}
+.hero-bars i{
+  display:block;width:7px;border-radius:3px;
+  background:linear-gradient(to top,#22d3ee,#4ade80);
+  animation:breathe 1.8s ease-in-out infinite;
+}
+@keyframes breathe{0%,100%{opacity:.35;transform:scaleY(.75)}50%{opacity:1;transform:scaleY(1)}}
+.hero-bars i:nth-child(1){height:18px;animation-delay:0s}
+.hero-bars i:nth-child(2){height:28px;animation-delay:.15s}
+.hero-bars i:nth-child(3){height:38px;animation-delay:.3s}
+.hero-bars i:nth-child(4){height:44px;animation-delay:.45s}
+
+.feature-list{display:flex;flex-direction:column;gap:10px;margin-bottom:32px;}
+.feature{
+  display:flex;align-items:center;gap:11px;font-size:14px;color:rgba(238,242,255,.78);
+  padding:13px 15px;border-radius:14px;background:var(--card);border:1px solid var(--line);
+}
+.feature span:first-child{font-size:16px;}
+
+.btn-primary{
+  width:100%;padding:17px;border-radius:16px;border:none;cursor:pointer;
+  font-size:16px;font-weight:700;letter-spacing:.5px;color:#04121a;
+  background:linear-gradient(135deg,#22d3ee,#4ade80);
+  box-shadow:0 14px 34px -14px rgba(34,211,238,.85);
+  transition:transform .18s ease;
+}
+.btn-primary:active{transform:scale(.975);}
+
+.intro-foot{text-align:center;font-size:12px;color:rgba(238,242,255,.32);margin-top:16px;}
+
+/* ============ 答题页 ============ */
+.quiz-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;}
+.ghost-btn{
+  width:40px;height:40px;border-radius:13px;cursor:pointer;
+  background:var(--card);border:1px solid var(--line);color:var(--txt);
+  font-size:16px;display:grid;place-items:center;transition:transform .15s ease;
+}
+.ghost-btn:active{transform:scale(.92);}
+.ghost-btn[disabled]{opacity:.28;pointer-events:none;}
+.quiz-count{font-size:13px;color:var(--muted);letter-spacing:.6px;}
+.quiz-count b{color:var(--txt);font-size:15px;}
+
+.progress{height:6px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden;margin-bottom:30px;}
+.progress-fill{
+  height:100%;width:0;border-radius:99px;
+  background:linear-gradient(90deg,#22d3ee,#4ade80);
+  box-shadow:0 0 14px rgba(34,211,238,.7);
+  transition:width .35s cubic-bezier(.3,.9,.3,1);
+}
+
+.q-tag{
+  display:inline-block;font-size:12px;padding:5px 13px;border-radius:99px;
+  background:rgba(34,211,238,.1);border:1px solid rgba(34,211,238,.28);
+  color:#7dd3fc;margin-bottom:15px;
+}
+.q-text{font-size:21px;line-height:1.55;font-weight:650;margin:0 0 24px;letter-spacing:-.3px;}
+
+.options{display:flex;flex-direction:column;gap:11px;}
+.opt{
+  display:flex;align-items:center;gap:12px;width:100%;text-align:left;
+  padding:15px 16px;border-radius:16px;cursor:pointer;
+  background:var(--card);border:1px solid var(--line);
+  color:var(--txt);font-size:15px;line-height:1.45;font-family:inherit;
+  transition:all .2s ease;
+  -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
+}
+.opt:active{transform:scale(.986);background:rgba(255,255,255,.09);}
+.opt.selected{
+  background:linear-gradient(135deg,rgba(34,211,238,.24),rgba(74,222,128,.15));
+  border-color:rgba(34,211,238,.6);
+  box-shadow:0 0 0 1px rgba(34,211,238,.22),0 10px 28px -14px rgba(34,211,238,.9);
+}
+.opt-key{
+  flex:0 0 27px;height:27px;border-radius:9px;display:grid;place-items:center;
+  font-size:12px;font-weight:800;background:rgba(255,255,255,.09);color:var(--muted);
+  transition:all .2s ease;
+}
+.opt.selected .opt-key{background:rgba(34,211,238,.4);color:#e6feff;}
+
+/* ============ 结果页 ============ */
+.result-top{text-align:center;margin-bottom:26px;}
+
+.battery{
+  position:relative;width:104px;height:188px;margin:8px auto 22px;
+  border:4px solid rgba(255,255,255,.5);border-radius:22px;padding:7px;
+  display:flex;align-items:flex-end;
+  background:rgba(255,255,255,.03);
+  box-shadow:inset 0 0 34px rgba(0,0,0,.6),0 0 46px -12px rgba(34,211,238,.5);
+}
+.battery::before{
+  content:'';position:absolute;top:-13px;left:50%;transform:translateX(-50%);
+  width:42px;height:10px;border-radius:5px 5px 0 0;background:rgba(255,255,255,.5);
+}
+.battery-fill{
+  width:100%;height:0%;border-radius:15px;
+  background:linear-gradient(to top,var(--fill-a,#4ade80),var(--fill-b,#22d3ee));
+  box-shadow:0 0 30px var(--fill-glow,rgba(74,222,128,.65));
+  position:relative;overflow:hidden;
+}
+.battery-fill::after{
+  content:'';position:absolute;inset:0;
+  background:linear-gradient(to top,transparent 0%,rgba(255,255,255,.34) 100%);
+}
+.battery-pct{
+  position:absolute;inset:0;display:grid;place-items:center;
+  font-size:29px;font-weight:800;letter-spacing:-1.5px;
+  text-shadow:0 2px 22px rgba(0,0,0,.9);
+}
+
+.result-type{font-size:26px;font-weight:800;letter-spacing:-.5px;margin-bottom:10px;}
+.result-quote{
+  font-size:14px;color:rgba(238,242,255,.6);font-style:italic;
+  line-height:1.6;padding:0 10px;
+}
+
+.card{
+  padding:19px 18px;border-radius:20px;margin-bottom:14px;
+  background:var(--card);border:1px solid var(--line);
+  -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
+}
+.card-title{font-size:14px;font-weight:700;letter-spacing:.4px;margin-bottom:16px;color:rgba(238,242,255,.9);}
+.result-desc-card p{margin:0;font-size:14.5px;line-height:1.85;color:rgba(238,242,255,.76);}
+
+.dim{margin-bottom:15px;}
+.dim:last-child{margin-bottom:0;}
+.dim-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:7px;}
+.dim-name{font-size:13.5px;color:rgba(238,242,255,.82);}
+.dim-val{font-size:13px;font-weight:800;letter-spacing:-.3px;}
+.dim-bar{height:8px;border-radius:99px;background:rgba(255,255,255,.07);overflow:hidden;}
+.dim-bar-fill{height:100%;width:0;border-radius:99px;transition:width 1s cubic-bezier(.2,.85,.25,1);}
+
+.drain-box{display:flex;flex-direction:column;gap:9px;}
+.drain-name{font-size:17px;font-weight:700;}
+.drain-val{
+  display:inline-block;font-size:12px;font-weight:700;padding:4px 11px;border-radius:99px;
+  background:rgba(248,113,113,.15);border:1px solid rgba(248,113,113,.35);color:#fca5a5;
+  width:fit-content;
+}
+.drain-note{font-size:13.5px;line-height:1.75;color:rgba(238,242,255,.62);margin-top:2px;}
+
+.tips{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:13px;}
+.tips li{
+  display:flex;gap:11px;font-size:14px;line-height:1.7;color:rgba(238,242,255,.78);
+}
+.tips li::before{
+  content:'';flex:0 0 6px;height:6px;border-radius:99px;margin-top:9px;
+  background:linear-gradient(135deg,#22d3ee,#4ade80);
+}
+
+.tags{display:flex;flex-wrap:wrap;gap:9px;}
+.tag{
+  font-size:12.5px;padding:7px 14px;border-radius:99px;
+  background:rgba(255,255,255,.07);border:1px solid var(--line);
+  color:rgba(238,242,255,.82);
+}
+
+.actions{display:flex;flex-direction:column;gap:11px;margin-top:24px;}
+.btn-ghost{
+  width:100%;padding:15px;border-radius:16px;cursor:pointer;font-size:15px;font-weight:600;
+  background:var(--card);border:1px solid var(--line);color:rgba(238,242,255,.82);
+  font-family:inherit;transition:transform .18s ease;
+}
+.btn-ghost:active{transform:scale(.975);}
+.footnote{
+  text-align:center;font-size:11.5px;line-height:1.7;color:rgba(238,242,255,.28);
+  margin:22px 0 0;padding:0 10px;
+}
+
+.toast{
+  position:fixed;left:50%;bottom:44px;transform:translate(-50%,20px);
+  padding:11px 22px;border-radius:99px;font-size:13.5px;font-weight:600;
+  background:rgba(20,24,38,.96);border:1px solid rgba(34,211,238,.4);
+  color:#d6fbff;box-shadow:0 16px 40px -12px rgba(0,0,0,.8);
+  opacity:0;pointer-events:none;transition:all .3s ease;z-index:99;
+  -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
+}
+.toast.show{opacity:1;transform:translate(-50%,0);}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ============ 首页 ============ -->
+  <section class="screen active" id="screen-intro">
+    <div class="intro-badge">⚡ 精力余量测试</div>
+    <h1 class="intro-title">测测你还有<br><span class="grad">多少电量</span></h1>
+    <p class="intro-sub">49 道题，大约 3 分钟<br>看看你的精力还剩几格，顺便找到你的充电口</p>
+
+    <div class="hero-battery">
+      <div class="hero-bars">
+        <i></i><i></i><i></i><i></i>
+      </div>
+      <div>
+        <div class="hero-num">?</div>
+        <div class="hero-label">Battery</div>
+      </div>
+    </div>
+
+    <div class="feature-list">
+      <div class="feature"><span>🔋</span><span>测出你的剩余电量与电量等级</span></div>
+      <div class="feature"><span>📊</span><span>7 个维度拆解：睡眠 / 社交 / 压力 / 情绪 / 独处 / 身体 / 信息</span></div>
+      <div class="feature"><span>🪫</span><span>定位你最耗电的场景</span></div>
+      <div class="feature"><span>🔌</span><span>给你一份专属充电处方</span></div>
+    </div>
+
+    <button class="btn-primary" id="btn-start">开始测试 →</button>
+    <p class="intro-foot">请凭第一直觉作答，不要想太久</p>
+  </section>
+
+  <!-- ============ 答题页 ============ -->
+  <section class="screen" id="screen-quiz">
+    <div class="quiz-top">
+      <button class="ghost-btn" id="btn-back">←</button>
+      <div class="quiz-count"><b id="q-index">1</b> / <span id="q-total">49</span></div>
+    </div>
+    <div class="progress"><div class="progress-fill" id="progress-fill"></div></div>
+    <div class="q-tag" id="q-tag">睡眠回血</div>
+    <h2 class="q-text" id="q-text">题目</h2>
+    <div class="options" id="options"></div>
+  </section>
+
+  <!-- ============ 结果页 ============ -->
+  <section class="screen" id="screen-result">
+    <div class="result-top">
+      <div class="battery">
+        <div class="battery-fill" id="battery-fill"></div>
+        <div class="battery-pct" id="pct-text">0%</div>
+      </div>
+      <div class="result-type" id="res-type">—</div>
+      <div class="result-quote" id="res-quote">—</div>
+    </div>
+
+    <div class="card result-desc-card">
+      <p id="res-desc">—</p>
+    </div>
+
+    <div class="card">
+      <div class="card-title">📊 电量分布</div>
+      <div id="dim-list"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">🪫 最耗电场景</div>
+      <div class="drain-box">
+        <div class="drain-name" id="drain-name">—</div>
+        <div class="drain-val" id="drain-val">—</div>
+        <div class="drain-note" id="drain-note">—</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">🔌 充电处方</div>
+      <ul class="tips" id="tips-list"></ul>
+    </div>
+
+    <div class="card">
+      <div class="card-title">✨ 你的充电关键词</div>
+      <div class="tags" id="tags"></div>
+    </div>
+
+    <div class="actions">
+      <button class="btn-primary" id="btn-copy">📋 复制结果文案</button>
+      <button class="btn-ghost" id="btn-retry">🔄 重新测一次</button>
+    </div>
+
+    <p class="footnote">本测试仅供娱乐与自我觉察，不构成任何医学或心理诊断。</p>
+  </section>
+
+</div>
+
+<div class="toast" id="toast">已复制</div>
+
+<script>
+/* ==================== 维度定义 ==================== */
+const DIMS = {
+  sleep:    {name:'睡眠回血', icon:'🌙'},
+  social:   {name:'社交续航', icon:'💬'},
+  work:     {name:'工作抗压', icon:'💼'},
+  emotion:  {name:'情绪稳定', icon:'🫧'},
+  recharge: {name:'独处充电', icon:'🔋'},
+  body:     {name:'身体状态', icon:'🧍'},
+  info:     {name:'信息节流', icon:'📱'}
+};
+
+/* ==================== 题库（49题） ==================== */
+const QUESTIONS = [
+/* ---------- 睡眠回血 7 ---------- */
+{d:'sleep',t:'睡眠回血',q:'早上醒来，你的第一感觉通常是？',o:[
+ {x:'神清气爽，感觉充满电了',s:3},{x:'有点困，但还能起得来',s:2},
+ {x:'只想再躺十分钟',s:1},{x:'像被车碾过，完全起不来',s:0}]},
+{d:'sleep',t:'睡眠回血',q:'你昨晚实际睡了多久？',o:[
+ {x:'7 小时以上，睡得踏实',s:3},{x:'6–7 小时，基本够',s:2},
+ {x:'5–6 小时，勉强撑着',s:1},{x:'不到 5 小时，或者睡很久还是很累',s:0}]},
+{d:'sleep',t:'睡眠回血',q:'你入睡通常需要多长时间？',o:[
+ {x:'沾枕头就着',s:3},{x:'十来分钟',s:2},
+ {x:'半小时以上翻来覆去',s:1},{x:'经常一两个小时还清醒',s:0}]},
+{d:'sleep',t:'睡眠回血',q:'夜里会醒吗？',o:[
+ {x:'一觉到天亮',s:3},{x:'偶尔醒一次，很快再睡着',s:2},
+ {x:'醒两三次',s:1},{x:'经常醒，或者早醒再也睡不着',s:0}]},
+{d:'sleep',t:'睡眠回血',q:'周末补觉之后，你觉得恢复了吗？',o:[
+ {x:'完全恢复，神清气爽',s:3},{x:'好一些',s:2},
+ {x:'好像补了也没用',s:1},{x:'越睡越累',s:0}]},
+{d:'sleep',t:'睡眠回血',q:'白天会突然犯困吗？',o:[
+ {x:'基本不会',s:3},{x:'偶尔午后犯困',s:2},
+ {x:'经常下午撑不住',s:1},{x:'一整天都在犯困',s:0}]},
+{d:'sleep',t:'睡眠回血',q:'你觉得自己的睡眠质量如何？',o:[
+ {x:'很好',s:3},{x:'还行',s:2},{x:'一般偏差',s:1},{x:'很差',s:0}]},
+
+/* ---------- 社交续航 7 ---------- */
+{d:'social',t:'社交续航',q:'参加完一场聚会后，你通常？',o:[
+ {x:'还挺开心，感觉被充电了',s:3},{x:'有点累，但值得',s:2},
+ {x:'明显累了，想赶紧回家',s:1},{x:'像被抽干，需要一整天缓过来',s:0}]},
+{d:'social',t:'社交续航',q:'收到不太熟的人的消息，你的第一反应是？',o:[
+ {x:'正常回复，没什么感觉',s:3},{x:'看一眼，晚点再回',s:2},
+ {x:'有点抗拒，能拖就拖',s:1},{x:'心跳加速，想假装没看到',s:0}]},
+{d:'social',t:'社交续航',q:'需要打电话（而不是发消息）时，你会？',o:[
+ {x:'直接打，没什么',s:3},{x:'稍微准备一下',s:2},
+ {x:'能发消息绝不打电话',s:1},{x:'一想到就头皮发麻',s:0}]},
+{d:'social',t:'社交续航',q:'在人群中，你更常是？',o:[
+ {x:'自在聊天，能接住话题',s:3},{x:'有人找我说话就聊',s:2},
+ {x:'大部分时间在听',s:1},{x:'只想找个角落待着',s:0}]},
+{d:'social',t:'社交续航',q:'拒绝别人的请求，对你来说？',o:[
+ {x:'很轻松，直接说',s:3},{x:'稍微有点为难',s:2},
+ {x:'想半天措辞',s:1},{x:'基本都会答应，然后自己难受',s:0}]},
+{d:'social',t:'社交续航',q:'和同事/同学一起吃饭，你觉得？',o:[
+ {x:'轻松愉快',s:3},{x:'还行',s:2},
+ {x:'有点消耗',s:1},{x:'只想一个人吃',s:0}]},
+{d:'social',t:'社交续航',q:'社交之后，你需要多久才能恢复？',o:[
+ {x:'不需要恢复',s:3},{x:'一会儿就好',s:2},
+ {x:'半天',s:1},{x:'至少一天以上',s:0}]},
+
+/* ---------- 工作抗压 7 ---------- */
+{d:'work',t:'工作抗压',q:'想到明天的工作/学习，你的感觉是？',o:[
+ {x:'还好，没什么压力',s:3},{x:'有点事要做，但能接受',s:2},
+ {x:'有点不想面对',s:1},{x:'一想到就胃疼或者烦躁',s:0}]},
+{d:'work',t:'工作抗压',q:'你手上的任务量？',o:[
+ {x:'完全能应付',s:3},{x:'有点多但还行',s:2},
+ {x:'一直处于赶工状态',s:1},{x:'永远做不完，堆成山',s:0}]},
+{d:'work',t:'工作抗压',q:'下班/放学后，你还能做点自己的事吗？',o:[
+ {x:'能，精力还挺足',s:3},{x:'能做一点',s:2},
+ {x:'只想瘫着',s:1},{x:'什么都不想做，连洗澡都难',s:0}]},
+{d:'work',t:'工作抗压',q:'面对截止日期（DDL），你通常？',o:[
+ {x:'提前完成，很从容',s:3},{x:'按计划推进',s:2},
+ {x:'总要拖到最后',s:1},{x:'经常熬夜赶工，非常痛苦',s:0}]},
+{d:'work',t:'工作抗压',q:'工作/学习被打断时，你的反应？',o:[
+ {x:'没关系，能接上',s:3},{x:'有点烦但还好',s:2},
+ {x:'很烦躁',s:1},{x:'直接心态爆炸',s:0}]},
+{d:'work',t:'工作抗压',q:'休息时，你还会想工作/学习的事吗？',o:[
+ {x:'基本不会',s:3},{x:'偶尔',s:2},
+ {x:'经常',s:1},{x:'几乎无时无刻',s:0}]},
+{d:'work',t:'工作抗压',q:'你对目前的工作/学习状态？',o:[
+ {x:'满意，有掌控感',s:3},{x:'还行',s:2},
+ {x:'有点麻木',s:1},{x:'强烈想逃离',s:0}]},
+
+/* ---------- 情绪稳定 7 ---------- */
+{d:'emotion',t:'情绪稳定',q:'做完一件事后，你会反复回想哪里没做好吗？',o:[
+ {x:'基本不会',s:3},{x:'偶尔',s:2},
+ {x:'经常',s:1},{x:'几乎每件事都要复盘到自责',s:0}]},
+{d:'emotion',t:'情绪稳定',q:'别人一句无心的话，你能在意多久？',o:[
+ {x:'转头就忘',s:3},{x:'一会儿',s:2},
+ {x:'好几天',s:1},{x:'能记很久，反复琢磨',s:0}]},
+{d:'emotion',t:'情绪稳定',q:'你对自己的评价是？',o:[
+ {x:'挺满意的',s:3},{x:'总体还行',s:2},
+ {x:'经常觉得自己不够好',s:1},{x:'长期自我否定',s:0}]},
+{d:'emotion',t:'情绪稳定',q:'做决定对你来说？',o:[
+ {x:'很快，不纠结',s:3},{x:'想一想就好',s:2},
+ {x:'经常纠结',s:1},{x:'小事都能纠结半天',s:0}]},
+{d:'emotion',t:'情绪稳定',q:'你会为还没发生的事担心吗？',o:[
+ {x:'很少',s:3},{x:'偶尔',s:2},
+ {x:'经常',s:1},{x:'几乎天天在预演最坏结果',s:0}]},
+{d:'emotion',t:'情绪稳定',q:'情绪低落时，你能自己调节过来吗？',o:[
+ {x:'很快就能',s:3},{x:'一两天',s:2},
+ {x:'要一周左右',s:1},{x:'很久都出不来',s:0}]},
+{d:'emotion',t:'情绪稳定',q:'你觉得自己“想太多”吗？',o:[
+ {x:'不觉得',s:3},{x:'有一点',s:2},
+ {x:'挺多的',s:1},{x:'脑子从来没停过',s:0}]},
+
+/* ---------- 独处充电 7 ---------- */
+{d:'recharge',t:'独处充电',q:'一个人待着的时候，你通常？',o:[
+ {x:'很享受，感觉在充电',s:3},{x:'挺舒服',s:2},
+ {x:'有点无聊',s:1},{x:'会莫名焦虑或者空虚',s:0}]},
+{d:'recharge',t:'独处充电',q:'你有多久没有完全不被打扰地做喜欢的事了？',o:[
+ {x:'最近就有',s:3},{x:'这周有过',s:2},
+ {x:'想不起来了',s:1},{x:'几乎没有过',s:0}]},
+{d:'recharge',t:'独处充电',q:'你有能让自己快速回血的爱好吗？',o:[
+ {x:'有，而且经常做',s:3},{x:'有，但很少做',s:2},
+ {x:'说不上来',s:1},{x:'完全没有',s:0}]},
+{d:'recharge',t:'独处充电',q:'你的周末通常？',o:[
+ {x:'做让自己开心的事，很放松',s:3},{x:'休息一下，还行',s:2},
+ {x:'补觉或者处理杂事，一晃就过',s:1},{x:'感觉比上班还累',s:0}]},
+{d:'recharge',t:'独处充电',q:'你能心安理得地休息吗？',o:[
+ {x:'能，休息就是休息',s:3},{x:'大部分时候能',s:2},
+ {x:'休息时会有负罪感',s:1},{x:'完全不能，一闲下来就慌',s:0}]},
+{d:'recharge',t:'独处充电',q:'你最近一次真正感到“放松”是什么时候？',o:[
+ {x:'这几天',s:3},{x:'这周',s:2},
+ {x:'一个月内',s:1},{x:'想不起来了',s:0}]},
+{d:'recharge',t:'独处充电',q:'独处时，你的脑子？',o:[
+ {x:'很平静',s:3},{x:'偶尔走神',s:2},
+ {x:'想东想西',s:1},{x:'停不下来，很吵',s:0}]},
+
+/* ---------- 身体状态 7 ---------- */
+{d:'body',t:'身体状态',q:'你的肩颈/腰背？',o:[
+ {x:'没什么不舒服',s:3},{x:'偶尔有点酸',s:2},
+ {x:'经常酸痛',s:1},{x:'一直疼，很僵硬',s:0}]},
+{d:'body',t:'身体状态',q:'你的眼睛？',o:[
+ {x:'还好',s:3},{x:'有点干',s:2},
+ {x:'经常干涩疲劳',s:1},{x:'又干又胀，看屏幕就难受',s:0}]},
+{d:'body',t:'身体状态',q:'你的胃口？',o:[
+ {x:'正常，吃得香',s:3},{x:'还行',s:2},
+ {x:'没什么胃口',s:1},{x:'靠外卖、零食或者咖啡硬撑',s:0}]},
+{d:'body',t:'身体状态',q:'你最近的运动量？',o:[
+ {x:'每周有规律运动',s:3},{x:'偶尔动一动',s:2},
+ {x:'很少',s:1},{x:'基本不动',s:0}]},
+{d:'body',t:'身体状态',q:'你头痛/头晕的频率？',o:[
+ {x:'基本没有',s:3},{x:'偶尔',s:2},
+ {x:'经常',s:1},{x:'几乎天天',s:0}]},
+{d:'body',t:'身体状态',q:'早上起床时，你的身体？',o:[
+ {x:'轻松',s:3},{x:'有点沉',s:2},
+ {x:'很沉，像没睡',s:1},{x:'浑身酸痛僵硬',s:0}]},
+{d:'body',t:'身体状态',q:'你每天的饮水和晒太阳？',o:[
+ {x:'都很充足',s:3},{x:'还行',s:2},
+ {x:'经常忘',s:1},{x:'几乎不',s:0}]},
+
+/* ---------- 信息节流 7 ---------- */
+{d:'info',t:'信息节流',q:'你每天刷手机的时间？',o:[
+ {x:'能控制，不算多',s:3},{x:'有点多',s:2},
+ {x:'很多',s:1},{x:'停不下来，一刷几小时',s:0}]},
+{d:'info',t:'信息节流',q:'你会同时开着很多 App / 标签页吗？',o:[
+ {x:'不会，用完就关',s:3},{x:'偶尔',s:2},
+ {x:'经常',s:1},{x:'永远一堆，关不完',s:0}]},
+{d:'info',t:'信息节流',q:'睡前你会刷手机吗？',o:[
+ {x:'基本不刷',s:3},{x:'刷一会儿',s:2},
+ {x:'经常刷到很晚',s:1},{x:'不刷睡不着，刷了更睡不着',s:0}]},
+{d:'info',t:'信息节流',q:'消息红点/未读，你会？',o:[
+ {x:'随手清掉',s:3},{x:'有空再清',s:2},
+ {x:'看到就烦，但不清',s:1},{x:'已经放弃了，几百条',s:0}]},
+{d:'info',t:'信息节流',q:'你觉得自己被信息淹没吗？',o:[
+ {x:'不会',s:3},{x:'偶尔',s:2},
+ {x:'经常',s:1},{x:'一直是',s:0}]},
+{d:'info',t:'信息节流',q:'你能专注做一件事多久？',o:[
+ {x:'很久，不容易分心',s:3},{x:'半小时左右',s:2},
+ {x:'十几分钟就想摸手机',s:1},{x:'几分钟就飘走了',s:0}]},
+{d:'info',t:'信息节流',q:'刷完手机后，你通常感觉？',o:[
+ {x:'还好',s:3},{x:'有点空虚',s:2},
+ {x:'更累了',s:1},{x:'又累又空虚，还停不下来',s:0}]}
+];
+
+/* ==================== 电量等级 ==================== */
+const LEVELS = [
+ {min:85,type:'⚡ 满电续航型',
+  desc:'你的电量条还很能打。精力充沛，情绪在线，社交和工作都能稳稳接住。不过别仗着电量高就无限输出——满电也会用完，记得趁现在给自己存点余量。',
+  quote:'“你不是不累，只是还没到。”',
+  tags:['高效输出','情绪在线','电量富裕','续航优秀']},
+ {min:70,type:'🔋 稳定输出型',
+  desc:'电量充足，日常输出完全没问题。偶尔会觉得有点累，但睡一觉基本能回血。你属于那种“看着不声不响，但一直在稳稳推进”的人。',
+  quote:'“稳稳的，就是最好的状态。”',
+  tags:['节奏可控','基本回血','稳步推进']},
+ {min:55,type:'🔌 省电模式型',
+  desc:'你已经自动开启了省电模式：能不发消息就不发，能不出门就不出门，能躺着就不坐着。这不是懒，是你的身体在帮你节省能耗。',
+  quote:'“我不是没电，我是在省电。”',
+  tags:['低功耗运行','选择性社交','节能模式']},
+ {min:40,type:'⚠️ 低电量预警型',
+  desc:'电量已经掉到警戒线。你还能撑，但明显感觉反应变慢、耐心变差、情绪更容易被小事点燃。这时候硬撑，效率会很低。',
+  quote:'“请尽快找到最近的充电口。”',
+  tags:['易累','耐心告急','需要停机']},
+ {min:25,type:'🪫 虚电告急型',
+  desc:'看起来还有一格，实际上一碰就关机。你可能外表正常，内心已经“别跟我说话”了。虚电最危险的地方在于——别人以为你还有电。',
+  quote:'“我还在，只是随时会关机。”',
+  tags:['表面正常','一碰就关机','假装还有电']},
+ {min:0,type:'🆘 急需充电型',
+  desc:'电量已经见底。你现在需要的不是“再坚持一下”，而是立刻、马上、什么都不做地休息。世界不会因为你关机三小时就塌掉。',
+  quote:'“关机不是放弃，是为了下次能开机。”',
+  tags:['请勿打扰','彻底没电','先睡一觉']}
+];
+
+/* ==================== 充电处方 ==================== */
+const TIPS = {
+  sleep:['提前 30 分钟上床，手机放到伸手够不到的地方',
+         '别用周末补觉还睡眠债，每天多睡 20 分钟更有效',
+         '睡前 1 小时调暗灯光，把“刷手机”换成“听点东西”'],
+  social:['这周允许自己拒绝 1 个不想去的局，不用解释理由',
+          '把“秒回”改成“有空回”，你不是客服',
+          '社交前给自己定个闹钟，到点就走，不用硬撑到最后'],
+  work:['每天只定 1 件“必须完成”的事，其他都算加分',
+        '下班给自己一个关机仪式：换衣服、出门走 10 分钟',
+        '把大任务拆成 15 分钟能开始的小块，先做最小的那一步'],
+  emotion:['脑子里转的事写下来，合上本子，告诉自己明天再想',
+           '把“我应该”换成“我可以”，少给自己判刑',
+           '找一个能说真话的人，说出来比想一万遍有用'],
+  recharge:['这周留出 2 小时空白，不做任何“有用”的事',
+            '找回那件让你忘记时间的小事，每周至少做一次',
+            '休息不需要理由，你不需要“值得”才能休息'],
+  body:['今天下楼走 10 分钟，晒晒太阳，比咖啡管用',
+        '每小时站起来活动 2 分钟，肩颈会谢谢你',
+        '喝够水，按时吃饭，别用外卖和咖啡硬撑'],
+  info:['睡前把手机放到另一个房间，哪怕只做到 3 天',
+        '把手机调成灰度模式，你会少刷很多',
+        '关掉不必要的推送，你的注意力很贵']
+};
+
+const DRAIN_NOTES = {
+  sleep:'睡眠是最基础的充电器。你现在的电量，很大一部分是被“没睡好”偷偷吃掉的。',
+  social:'社交对你来说是高功耗应用。你不是不合群，你只是需要更长的充电线。',
+  work:'你的任务量或压力已经超过日常续航。不是你不够努力，是电量真的不够用。',
+  emotion:'情绪内耗是最隐形的耗电大户——它不显示在任务栏里，却一直在后台运行。',
+  recharge:'你已经很久没有真正给自己充过电了。休息不是奖励，是必需品。',
+  body:'身体在替你发出警告。肩颈、眼睛、睡眠都在说同一句话：该停机保养了。',
+  info:'你的注意力被切成了太多碎片。信息不是免费的，它一直在收你的电费。'
+};
+
+/* ==================== 状态 ==================== */
+let current = 0;
+let answers = new Array(QUESTIONS.length).fill(null);
+let locked = false;
+
+const $ = id => document.getElementById(id);
+
+/* ==================== 选项打乱（确定性） ==================== */
+function shuffleForQ(arr, qi){
+  const a = arr.slice();
+  let seed = (qi + 1) * 7919 + 101;
+  for (let i = a.length - 1; i > 0; i--){
+    seed = (seed * 9301 + 49297) % 233280;
+    const j = Math.floor((seed / 233280) * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+/* ==================== 屏幕切换 ==================== */
+function goScreen(id){
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  $(id).classList.add('active');
+  window.scrollTo({top:0, behavior:'instant'});
+}
+
+/* ==================== 渲染题目 ==================== */
+function renderQuestion(i){
+  const q = QUESTIONS[i];
+  $('q-index').textContent = i + 1;
+  $('q-total').textContent = QUESTIONS.length;
+  $('q-tag').textContent = q.t;
+  $('q-text').textContent = q.q;
+  $('progress-fill').style.width = ((i + 1) / QUESTIONS.length * 100) + '%';
+  $('btn-back').disabled = (i === 0);
+
+  const box = $('options');
+  box.innerHTML = '';
+  const opts = shuffleForQ(q.o, i);
+
+  opts.forEach((o, idx) => {
+    const btn = document.createElement('button');
+    btn.className = 'opt';
+    if (answers[i] && answers[i].x === o.x) btn.classList.add('selected');
+
+    const key = document.createElement('span');
+    key.className = 'opt-key';
+    key.textContent = 'ABCD'[idx];
+
+    const txt = document.createElement('span');
+    txt.textContent = o.x;
+
+    btn.appendChild(key);
+    btn.appendChild(txt);
+
+    btn.addEventListener('click', () => selectOption(i, o, btn));
+    box.appendChild(btn);
+  });
+
+  window.scrollTo({top:0, behavior:'instant'});
+}
+
+/* ==================== 选择 ==================== */
+function selectOption(i, o, btn){
+  if (locked) return;
+  locked = true;
+
+  btn.parentElement.querySelectorAll('.opt').forEach(el => el.classList.remove('selected'));
+  btn.classList.add('selected');
+  answers[i] = {x:o.x, s:o.s};
+
+  setTimeout(() => {
+    locked = false;
+    if (i + 1 < QUESTIONS.length){
+      current = i + 1;
+      renderQuestion(current);
+    } else {
+      showResult();
+    }
+  }, 250);
+}
+
+/* ==================== 计算与渲染结果 ==================== */
+function showResult(){
+  const dimScore = {}, dimMax = {};
+  Object.keys(DIMS).forEach(k => { dimScore[k] = 0; dimMax[k] = 0; });
+
+  QUESTIONS.forEach((q, i) => {
+    const a = answers[i];
+    dimScore[q.d] += a ? a.s : 1;
+    dimMax[q.d] += 3;
+  });
+
+  const dimPct = {};
+  Object.keys(DIMS).forEach(k => {
+    dimPct[k] = Math.round(dimScore[k] / dimMax[k] * 100);
+  });
+
+  const totalRaw = Object.keys(DIMS).reduce((s, k) => s + dimScore[k], 0);
+  const totalMax = Object.keys(DIMS).reduce((s, k) => s + dimMax[k], 0);
+  const total = Math.round(totalRaw / totalMax * 100);
+
+  const level = LEVELS.find(l => total >= l.min) || LEVELS[LEVELS.length - 1];
+
+  const sorted = Object.keys(dimPct).sort((a, b) => dimPct[a] - dimPct[b]);
+  const lowest = sorted[0];
+  const second = sorted[1];
+
+  /* ---- 电池 ---- */
+  const fill = $('battery-fill');
+  const c = batteryColor(total);
+  fill.style.setProperty('--fill-a', c.a);
+  fill.style.setProperty('--fill-b', c.b);
+  fill.style.setProperty('--fill-glow', c.glow);
+
+  $('res-type').textContent = level.type;
+  $('res-quote').textContent = level.quote;
+  $('res-desc').textContent = level.desc;
+
+  /* ---- 电量分布 ---- */
+  const dimList = $('dim-list');
+  dimList.innerHTML = '';
+  sorted.forEach(k => {
+    const pct = dimPct[k];
+    const dc = batteryColor(pct);
+    const row = document.createElement('div');
+    row.className = 'dim';
+
+    const head = document.createElement('div');
+    head.className = 'dim-head';
+
+    const name = document.createElement('span');
+    name.className = 'dim-name';
+    name.textContent = DIMS[k].icon + ' ' + DIMS[k].name;
+
+    const val = document.createElement('span');
+    val.className = 'dim-val';
+    val.style.color = dc.b;
+    val.textContent = pct + '%';
+
+    head.appendChild(name);
+    head.appendChild(val);
+
+    const bar = document.createElement('div');
+    bar.className = 'dim-bar';
+    const barFill = document.createElement('div');
+    barFill.className = 'dim-bar-fill';
+    barFill.style.background = `linear-gradient(90deg, ${dc.a}, ${dc.b})`;
+    barFill.style.width = '0%';
+    bar.appendChild(barFill);
+
+    row.appendChild(head);
+    row.appendChild(bar);
+    dimList.appendChild(row);
+
+    setTimeout(() => { barFill.style.width = pct + '%'; }, 120);
+  });
+
+  /* ---- 最耗电场景 ---- */
+  $('drain-name').textContent = DIMS[lowest].icon + ' ' + DIMS[lowest].name;
+  $('drain-val').textContent = '仅剩 ' + dimPct[lowest] + '% 电量';
+  $('drain-note').textContent = DRAIN_NOTES[lowest];
+
+  /* ---- 充电处方 ---- */
+  const tipsBox = $('tips-list');
+  tipsBox.innerHTML = '';
+
+  const picked = [];
+  picked.push(TIPS[lowest][0]);
+  picked.push(TIPS[second][1 % TIPS[second].length]);
+  picked.push('通用处方：今天给自己留 30 分钟，什么都不做，也不算浪费');
+
+  picked.forEach(t => {
+    const li = document.createElement('li');
+    li.textContent = t;
+    tipsBox.appendChild(li);
+  });
+
+  /* ---- 关键词 ---- */
+  const tagsBox = $('tags');
+  tagsBox.innerHTML = '';
+  level.tags.forEach(t => {
+    const el = document.createElement('span');
+    el.className = 'tag';
+    el.textContent = '#' + t;
+    tagsBox.appendChild(el);
+  });
+
+  /* ---- 切换屏幕并播放动画 ---- */
+  goScreen('screen-result');
+
+  fill.style.transition = 'none';
+  fill.style.height = '0%';
+  void fill.offsetHeight;
+  fill.style.transition = 'height 1.4s cubic-bezier(.2,.85,.25,1)';
+  fill.style.height = total + '%';
+
+  animateNumber($('pct-text'), total, 1300);
+
+  window.__result = {total, level, lowest, second, dimPct};
+}
+
+/* ==================== 工具函数 ==================== */
+function batteryColor(pct){
+  if (pct >= 75) return {a:'#4ade80', b:'#22d3ee', glow:'rgba(74,222,128,.65)'};
+  if (pct >= 55) return {a:'#a3e635', b:'#facc15', glow:'rgba(250,204,21,.55)'};
+  if (pct >= 40) return {a:'#fbbf24', b:'#fb923c', glow:'rgba(251,146,60,.55)'};
+  return {a:'#fb923c', b:'#f87171', glow:'rgba(248,113,113,.6)'};
+}
+
+function animateNumber(el, target, dur){
+  const start = performance.now();
+  function tick(now){
+    const p = Math.min((now - start) / dur, 1);
+    const eased = 1 - Math.pow(1 - p, 3);
+    el.textContent = Math.round(target * eased) + '%';
+    if (p < 1) requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+}
+
+let toastTimer = null;
+function toast(msg){
+  const el = $('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2000);
+}
+
+/* ==================== 事件绑定 ==================== */
+$('btn-start').addEventListener('click', () => {
+  current = 0;
+  answers = new Array(QUESTIONS.length).fill(null);
+  goScreen('screen-quiz');
+  renderQuestion(0);
+});
+
+$('btn-back').addEventListener('click', () => {
+  if (locked) return;
+  if (current > 0){
+    current--;
+    renderQuestion(current);
+  }
+});
+
+$('btn-retry').addEventListener('click', () => {
+  current = 0;
+  answers = new Array(QUESTIONS.length).fill(null);
+  goScreen('screen-intro');
+});
+
+$('btn-copy').addEventListener('click', () => {
+  const r = window.__result;
+  if (!r) return;
+
+  const text =
+`我的电量是 ${r.total}% —— ${r.level.type}
+${r.level.quote}
+最耗电场景：${DIMS[r.lowest].name}（仅剩 ${r.dimPct[r.lowest]}%）
+#测测你还有多少电量 #精力管理 #打工人电量`;
+
+  if (navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text)
+      .then(() => toast('已复制，去粘贴分享吧 ✨'))
+      .catch(() => toast('复制失败，请长按截图保存'));
+  } else {
+    toast('长按页面截图保存吧 📸');
+  }
+});
+</script>
+</body>
+</html>
